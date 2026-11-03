@@ -1,0 +1,40 @@
+name: Publish Oakland demo
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/configure-pages@v5
+      - name: Render PHP templates
+        run: |
+          mkdir _site
+          cp -R assets _site/
+          for page in index about services portfolio portfolio-page contact page; do
+            php -d display_errors=stderr -d error_reporting=E_ALL "$page.php" > "_site/$page.html"
+          done
+          sed -Ei 's/(href=")(index|about|services|portfolio|portfolio-page|contact|page)\.php"/\1\2.html"/g' _site/*.html
+          ! grep -En 'href="[^"]+\.php"' _site/*.html
+          test -s _site/index.html
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4
+        id: deployment
